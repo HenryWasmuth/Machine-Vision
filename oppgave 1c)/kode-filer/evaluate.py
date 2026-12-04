@@ -7,7 +7,7 @@ from pathlib import Path
 
 # Save results in the results folder next to this file
 BASE_DIR = Path(__file__).resolve().parent
-RESULTS_DIR = BASE_DIR / "results"
+RESULTS_DIR = BASE_DIR.parent / "results"
 RESULTS_DIR.mkdir(exist_ok=True)
 
 

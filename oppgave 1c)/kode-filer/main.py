@@ -65,9 +65,8 @@ def main():
         results.append(result)
 
     # Save experiment results
-    BASE_DIR = Path(__file__).resolve().parent
-    RESULTS_DIR = BASE_DIR / "results"
-
+    RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
+    
     RESULTS_DIR.mkdir(exist_ok=True)
 
     filename = RESULTS_DIR / "results_1c.csv"
