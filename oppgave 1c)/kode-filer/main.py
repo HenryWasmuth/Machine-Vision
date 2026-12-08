@@ -9,7 +9,7 @@ from evaluate import train_and_test
 
 
 SEED = 42
-EPOCHS = 10
+EPOCHS = 20
 
 MODEL_NAMES = [
     "resnet18",

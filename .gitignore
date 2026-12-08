@@ -1,4 +1,40 @@
-data/
+
+# Python cache
 __pycache__/
-*.pyc
+*.py[cod]
+
+# Virtual environments
+.venv/
+venv/
+
+# Dataset
+data/
+
+# Model weights and checkpoints
 *.pth
+*.pt
+*.ckpt
+
+# Ray Tune temporary files and logs
+ray_results/
+**/ray_results/
+**/checkpoint_*/
+
+# IDE and operating system files
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Ray Tune experiment logs
+**/*_tuning_optimized*/
+**/events.out.tfevents.*
+**/params.pkl
+**/tuner.pkl
+**/experiment_state-*.json
+**/basic-variant-state-*.json
+**/.validate_storage_marker
+
+# Ray Tune experiment folders
+oppgave 1d)/results/efficientnet_b0/efficientnet_b0_tuning_optimized/
+oppgave 1d)/results/mobilenet_v3/mobilenet_v3_tuning_optimized/
+oppgave 1d)/results/resnet-18/resnet18_tuning_optimized_v3/

@@ -96,7 +96,7 @@ def save_predictions(model_name, initialization,
 
 def train_and_test(model, model_name, initialization,
                    train_loader, val_loader, test_loader,
-                   device, epochs=10, patience=3):
+                   device, epochs=20, patience=5):
 
     criterion = nn.CrossEntropyLoss()
 
