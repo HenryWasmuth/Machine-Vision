@@ -18,8 +18,8 @@ from evaluate import train_and_test
 
 SEED = 42
 
-MAX_EPOCHS = 10
-PATIENCE = 3
+MAX_EPOCHS = 20
+PATIENCE = 5
 
 DEVICE = torch.device("cpu")
 
