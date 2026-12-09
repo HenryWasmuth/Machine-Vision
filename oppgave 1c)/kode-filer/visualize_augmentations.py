@@ -1,137 +1,98 @@
+﻿import random
+from copy import copy
+from pathlib import Path
 
-import random
+import matplotlib
+import torch
+from torchvision.datasets import OxfordIIITPet
+
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from torchvision.datasets import OxfordIIITPet
-from torchvision import transforms
-
-from dataset import DATA_DIR, get_dataloaders
+from dataset import DATA_DIR, SEED, get_dataloaders, test_transform, train_transform, val_transform
 
 
-def denormalize(image):
-    """Reverse ImageNet normalization for visualization."""
-    mean = [0.485, 0.456, 0.406]
-    std = [0.229, 0.224, 0.225]
-
-    image = image.clone()
-
-    for channel in range(3):
-        image[channel] = image[channel] * std[channel] + mean[channel]
-
-    image = image.clamp(0, 1)
-    return image.permute(1, 2, 0).numpy()
+OUTPUT_DIR = Path(__file__).resolve().parents[1] / "results" / "augmentation_figures"
+EXAMPLE_COUNT = 3
 
 
-def show_comparison(original_dataset, subset, title):
-    """Compare original images with images from the actual dataset."""
-    augmented_dataset = subset.dataset
-    selected_indices = random.sample(subset.indices, 4)
-
-    fig, axes = plt.subplots(4, 2, figsize=(10, 13))
-    fig.suptitle(title, fontsize=16, y=0.98)
-
-    for row, idx in enumerate(selected_indices):
-        # Original image
-        original_image, original_label = original_dataset[idx]
-
-        # Apply the actual transformations from dataset.py once
-        augmented_image, augmented_label = augmented_dataset[idx]
-
-        axes[row, 0].imshow(original_image)
-        axes[row, 1].imshow(denormalize(augmented_image))
-
-        axes[row, 0].set_ylabel(f"Image {row + 1}", rotation=0, labelpad=35)
-
-        axes[row, 0].axis("off")
-        axes[row, 1].axis("off")
-
-    axes[0, 0].set_title("Original image", fontsize=12)
-    axes[0, 1].set_title("After augmentation", fontsize=12)
-
-    plt.tight_layout(rect=[0, 0, 1, 0.96])
-    plt.show()
+def display_image(image):
+    normalize = test_transform.transforms[-1]
+    mean = image.new_tensor(normalize.mean)[:, None, None]
+    std = image.new_tensor(normalize.std)[:, None, None]
+    return (image * std + mean).clamp(0, 1).permute(1, 2, 0).numpy()
 
 
-def show_crop_comparison(original_dataset, indices):
-    """Compare normal Resize with RandomResizedCrop."""
-    resize_transform = transforms.Compose([
-        transforms.Resize((224, 224)),
-        transforms.ToTensor()
-    ])
+def always_apply(transform):
+    example_transform = copy(transform)
+    example_transform.p = 1.0
+    return example_transform
 
-    crop_transform = transforms.Compose([
-        transforms.RandomResizedCrop(
-            224,
-            scale=(0.8, 1.0)
-        ),
-        transforms.ToTensor()
-    ])
 
-    fig, axes = plt.subplots(4, 3, figsize=(12, 13))
-    fig.suptitle(
-        "Comparison: Resize vs. RandomResizedCrop",
-        fontsize=16,
-        y=0.98
+def save_comparison(filename, headings, rows):
+    fig, axes = plt.subplots(
+        len(rows), len(headings), figsize=(2.2 * len(headings), 2.25 * len(rows)),
+        layout="constrained", squeeze=False
     )
+    for ax, heading in zip(axes[0], headings):
+        ax.set_title(heading, fontsize=11)
+    for axis_row, images in zip(axes, rows):
+        for ax, image in zip(axis_row, images):
+            ax.imshow(image)
+            ax.set_axis_off()
 
-    for row, idx in enumerate(indices):
-        # Get original PIL image without transformations
-        original_pil, label = original_dataset[idx]
-
-        # Apply transformations separately
-        resized_image = resize_transform(original_pil)
-        cropped_image = crop_transform(original_pil)
-
-        axes[row, 0].imshow(original_pil)
-        axes[row, 1].imshow(resized_image.permute(1, 2, 0))
-        axes[row, 2].imshow(cropped_image.permute(1, 2, 0))
-
-        axes[row, 0].set_ylabel(f"Label: {label}", rotation=0, labelpad=40)
-
-        for ax in axes[row]:
-            ax.axis("off")
-
-    axes[0, 0].set_title("Original", fontsize=12)
-    axes[0, 1].set_title("Normal Resize", fontsize=12)
-    axes[0, 2].set_title("RandomResizedCrop", fontsize=12)
-
-    plt.tight_layout(rect=[0, 0, 1, 0.96])
-    plt.show()
+    path = OUTPUT_DIR / filename
+    fig.savefig(path, dpi=200)
+    plt.close(fig)
+    print(f"Saved {path}")
 
 
 def main():
-    # Load actual datasets and transformations from dataset.py
-    train_loader, val_loader, test_loader = get_dataloaders()
-
-    # Load original images without augmentation
-    original_dataset = OxfordIIITPet(
-        root=str(DATA_DIR),
-        split="trainval",
-        target_types="category",
-        transform=None,
-        download=True
+    random.seed(SEED)
+    torch.manual_seed(SEED)
+    dataset = OxfordIIITPet(
+        root=str(DATA_DIR), split="trainval", target_types="category", download=False
     )
+    train_loader, val_loader, _ = get_dataloaders()
+    train_indices = random.sample(train_loader.dataset.indices, EXAMPLE_COUNT)
+    val_indices = random.sample(val_loader.dataset.indices, EXAMPLE_COUNT)
 
-    # Training comparison
-    show_comparison(
-        original_dataset,
-        train_loader.dataset,
-        "Training: original vs. augmented images"
+    crop, flip, rotation, jitter, to_tensor, cutout, _ = train_transform.transforms
+    resize = test_transform.transforms[0]
+    flip_example = always_apply(flip)
+    cutout_example = always_apply(cutout)
+    method_rows = []
+    pipeline_rows = []
+    for train_index, val_index in zip(train_indices, val_indices):
+        train_image, _ = dataset[train_index]
+        val_image, _ = dataset[val_index]
+        baseline = resize(train_image)
+
+        method_rows.append([
+            baseline,
+            crop(train_image),
+            flip_example(baseline),
+            rotation(baseline),
+            jitter(baseline),
+            cutout_example(to_tensor(baseline)).permute(1, 2, 0).numpy(),
+        ])
+        pipeline_rows.append([
+            train_image,
+            display_image(train_transform(train_image)),
+            val_image,
+            display_image(val_transform(val_image)),
+        ])
+
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    save_comparison(
+        ["Original (resized)", "Random resized crop", "Horizontal flip",
+         f"Rotation (±{rotation.degrees[1]:g}°)", "Color jitter",
+         f"Cutout ({cutout.size} px)"],
+        method_rows,
     )
-
-    # Validation comparison
-    show_comparison(
-        original_dataset,
-        val_loader.dataset,
-        "Validation: original vs. augmented images"
-    )
-
-    # Compare Resize and RandomResizedCrop separately
-    crop_indices = random.sample(train_loader.dataset.indices, 4)
-
-    show_crop_comparison(
-        original_dataset,
-        crop_indices
+    save_comparison(
+        ["Training original", "Training pipeline", "Validation original", "Validation pipeline"],
+        pipeline_rows,
     )
 
 

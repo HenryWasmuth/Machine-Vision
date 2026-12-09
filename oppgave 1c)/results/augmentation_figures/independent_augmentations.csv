@@ -1,0 +1,7 @@
+added_training_augmentation,correct,test_images,test_accuracy
+No augmentation,303,370,0.8189189189189189
+Random resized crop,307,370,0.8297297297297297
+Horizontal flip,311,370,0.8405405405405405
+Rotation,303,370,0.8189189189189189
+Color jitter,307,370,0.8297297297297297
+Cutout,301,370,0.8135135135135135

@@ -1,0 +1,6 @@
+training_setup,correct,test_images,test_accuracy
+No augmentation,303,370,0.8189189189189189
+Rotation (±15°),303,370,0.8189189189189189
+Rotation (±35°),293,370,0.7918918918918919
+Color jitter (contrast 0.8–1.2×),307,370,0.8297297297297297
+Color jitter (contrast 0.5–1.5×),311,370,0.8405405405405405
